@@ -214,7 +214,7 @@ function panel() {
   if (sheet.kind === 'which') return wrap('which', `<h2>어느 노선인가요?</h2><div class="picks">${sheet.ids.map(id => { const r = ROUTES[id]; return `<button class="btn quiet" data-do="route" data-id="${id}"><i class="chip c-${r.color}"></i>${routeName(r)}, ${TRAINS[r.color].color} ${r.len}칸</button>`; }).join('')}</div>`);
   if (sheet.kind === 'askTickets') return wrap('', `<h2>여행 카드를 뽑을까요?</h2><p>${Math.min(C.offer, g.tickets)}장을 보고 1장 이상 꼭 골라야 해요. 뽑으면 이번 차례를 써요. 남은 여행 카드는 ${g.tickets}장이에요.</p><div class="row"><button class="btn quiet" data-do="close">그만두기</button><button class="btn" data-do="tickets">뽑기</button></div>`);
   if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. 상대에게는 알려 주지 마세요.</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><div class="row"><button class="btn quiet" data-do="help">규칙 보기</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
-  if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요.</p>
+  if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요. 나중에 시작하는 사람은 열차 카드를 ${C.startCards[1] - C.startCards[0]}장 더 받아요.</p>
     <h3>열차 카드 2장 가져오기</h3><p>공개된 카드나 더미에서 골라요. 공개된 만능 카드(무지개열차)를 고르면 그 1장으로 끝나고, 두 번째 장으로는 고를 수 없어요.</p>
     <h3>노선 놓기</h3><p>노선과 같은 색 카드를 칸 수만큼 내요. 회색 노선은 아무 색이나 한 가지로 내고, 만능은 어떤 색으로도 써요. 노선마다 한 사람만 놓을 수 있어요.</p>
     <table><tr><th>길이</th>${C.points.slice(1).map((_, i) => `<td>${i + 1}칸</td>`).join('')}</tr><tr><th>점수</th>${C.points.slice(1).map(p => `<td>${p}점</td>`).join('')}</tr></table>

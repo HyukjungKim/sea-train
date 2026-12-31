@@ -25,10 +25,11 @@ test('구성: 도시 18, 노선 32~36, 길이 1~6, 여행 카드 24, 두 글자 
   assert.deepEqual(C.points.slice(1), [1, 2, 4, 7, 10, 14]);
   for (const t of TICKETS) assert.equal(remaining(own(0), 0, t.a, t.b).dist, t.points);
 });
-test('시작: 카드 4장, 기차 30칸, 여행 카드 3장 중 2장 이상', () => {
+test('시작: 카드는 선공 4장과 후공 5장, 기차 30칸, 여행 카드 3장 중 2장 이상', () => {
   const g = newGame({ rng });
   assert.deepEqual(tally(g), FULL);
-  for (const p of g.players) { assert.equal(sum(p.hand), 4); assert.equal(p.trains, 30); assert.equal(p.offer.length, 3); }
+  for (const first of [0, 1]) { const q = newGame({ first, rng }).players; assert.equal(sum(q[first].hand), 4); assert.equal(sum(q[1 - first].hand), 5); }
+  for (const p of g.players) { assert.equal(p.trains, 30); assert.equal(p.offer.length, 3); }
   assert.throws(() => act(g, 0, { type: 'keep', ids: g.players[0].offer.slice(0, 1) }));
   assert.throws(() => act(g, 0, { type: 'keep', ids: g.players[1].offer }));
   assert.throws(() => act(g, 0, { type: 'deck' }));

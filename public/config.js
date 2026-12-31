@@ -1,7 +1,7 @@
 // 게임의 모든 수치와 지도. 규칙을 바꾸고 싶으면 이 파일만 고친다.
 export const CONFIG = {
   trains: 30,          // 한 사람의 기차 칸
-  startCards: [4, 4],  // [선공, 후공]의 시작 카드
+  startCards: [4, 5],  // [선공, 후공]의 시작 카드. 후공이 1장 더 받아 선공의 이점을 줄인다
   colorCards: 10,      // 색마다 카드 장수
   wildCards: 12,       // 만능 카드 장수
   market: 5,           // 공개 카드 장수
