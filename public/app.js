@@ -96,18 +96,19 @@ function home() {
   app.innerHTML = `<main class="home">${scene()}${title}<section class="desk">
     ${asking ? `<form class="enter" data-form="pin"><p>${asking}번 방은 두 자리가 모두 찼어요. 내 자리라면 자리 번호 4자리를 넣어 주세요. 원래 폰의 메뉴에서 볼 수 있어요.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="자리 번호 4자리" aria-label="자리 번호 4자리"><button class="btn">이어받기</button></form><button class="link" data-do="unask">처음으로</button>`
     : `${last ? `<button class="btn" data-do="resume">${last.code}번 방 이어서 하기</button>` : ''}
-    <button class="btn ${last ? 'quiet' : ''}" data-do="create">방 만들기</button>
+    ${last ? '<div class="row">' : ''}<button class="btn ${last ? 'quiet' : ''}" data-do="create">방 만들기</button><button class="btn quiet" data-do="practice">혼자 연습하기</button>${last ? '</div>' : ''}
     <form class="enter" data-form="code"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn quiet">들어가기</button></form>
     <button class="link" data-do="help">둘이서 철길을 이어요. 규칙 보기</button>`}
   </section>${speaker()}</main>${panel()}`;
 }
-function lobby({ seat, here, joined, code, pin }) {
-  const full = here[0] && here[1], foe = 1 - seat;
-  app.innerHTML = `<main class="home wait">${scene({ moods: [0, 1].map(i => here[i] ? 'idle' : 'sleep') })}<div class="board"><span>방 번호</span><b class="code">${code}</b></div><section class="desk">
-    <div class="seats">${PEOPLE.map((p, i) => `<div class="seat t${i} ${here[i] ? '' : 'away'}">${face(i, here[i] ? 'idle' : 'sleep')}<div><b>${p.name}</b><span>${i === seat ? '나' : here[i] ? '들어왔어요' : joined[i] ? '연결 끊김' : '기다리는 중'}</span></div></div>`).join('')}</div>
+function lobby({ seat, here, joined, code, pin, bot }) {
+  land();
+  const solo = bot !== null, full = here[0] && here[1], foe = 1 - seat;
+  app.innerHTML = `<main class="home wait">${scene({ moods: [0, 1].map(i => here[i] ? 'idle' : 'sleep') })}<div class="board"><span>${solo ? '혼자 연습하는 방' : '방 번호'}</span><b class="code">${code}</b></div><section class="desk">
+    <div class="seats">${PEOPLE.map((p, i) => `<div class="seat t${i} ${here[i] ? '' : 'away'}">${face(i, here[i] ? 'idle' : 'sleep')}<div><b>${p.name}</b><span>${i === seat ? '나' : i === bot ? '연습 상대' : here[i] ? '들어왔어요' : joined[i] ? '연결 끊김' : '기다리는 중'}</span></div></div>`).join('')}</div>
     <p class="about">${PEOPLE[seat].about}. 다른 폰으로 옮길 때 쓸 내 자리 번호: <b>${pin}</b></p>
     ${full ? '<button class="btn" data-do="start">출발하기</button>' : '<button class="btn" data-do="share">초대 링크 보내기</button>'}
-    <div class="row">${full ? '<button class="btn quiet" data-do="share">초대 링크</button>' : joined[foe] && !here[foe] ? '<button class="btn quiet" data-do="free">상대 자리 비우기</button>' : ''}<button class="btn quiet" data-do="swap">자리 바꾸기</button></div>
+    <div class="row">${solo ? '' : full ? '<button class="btn quiet" data-do="share">초대 링크</button>' : joined[foe] && !here[foe] ? '<button class="btn quiet" data-do="free">상대 자리 비우기</button>' : ''}<button class="btn quiet" data-do="swap">자리 바꾸기</button></div>
     <div class="row"><button class="link" data-do="help">규칙 보기</button><button class="link" data-do="leave">나가기</button></div>
   </section>${speaker()}</main>${panel()}`;
 }
@@ -186,13 +187,14 @@ function drawTrips({ game: g, seat }) {
   const list = $('.trips .list'), edge = () => list.classList.toggle('cut', list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
   list.scrollLeft = at; list.onscroll = edge; edge();
 }
+const OVER = new Set(['menu', 'help']); // 여행 카드를 고르는 중에도 열 수 있는 창
 function game(m, lively) {
   frame(); plates(m); drawMarket(m); drawHand(); drawTrips(m);
   const { game: g, seat } = m, [tone, text] = sayText(m), say = $('.say');
   say.className = 'say ' + tone; if (say.textContent !== text) { say.textContent = text; say.style.fontSize = ''; for (let s = 14; s > 12 && say.scrollWidth > say.clientWidth; s -= .5) say.style.fontSize = s - .5 + 'px'; }
   const offer = me().offer;
-  if (offer) { const key = offer.join(); if (key !== offerKey) { offerKey = key; picks = []; focusT = null; } sheet = { kind: 'offer' }; }
-  else if (sheet?.kind === 'offer') { sheet = null; focusT = null; offerKey = ''; map.inset(0); map.fit(); }
+  if (offer) { const key = offer.join(); if (key !== offerKey) { offerKey = key; picks = []; focusT = null; } if (!OVER.has(sheet?.kind)) sheet = { kind: 'offer' }; }
+  else if (offerKey) { if (sheet?.kind === 'offer') sheet = null; focusT = null; offerKey = ''; map.inset(0); map.fit(); }
   if (sheet?.kind === 'pay' && (!free() || g.drew || g.owners[sheet.route] >= 0)) sheet = null;
   if (sheet?.kind === 'askTickets' && !free()) sheet = null;
   $('.layer').innerHTML = panel();
@@ -225,7 +227,7 @@ function panel() {
   }
   if (sheet.kind === 'which') return wrap('which', `<h2>어느 노선인가요?</h2><div class="picks">${sheet.ids.map(id => { const r = ROUTES[id]; return `<button class="btn quiet" data-do="route" data-id="${id}"><i class="chip c-${r.color}"></i>${routeName(r)}, ${TRAINS[r.color].color} ${r.len}칸</button>`; }).join('')}</div>`);
   if (sheet.kind === 'askTickets') return wrap('', `<h2>여행 카드를 뽑을까요?</h2><p>${Math.min(C.offer, g.tickets)}장을 보고 1장 이상 꼭 골라야 해요. 뽑으면 이번 차례를 써요. 남은 여행 카드는 ${g.tickets}장이에요.</p><div class="row"><button class="btn quiet" data-do="close">그만두기</button><button class="btn" data-do="tickets">뽑기</button></div>`);
-  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. 상대에게는 알려 주지 마세요.</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="help">규칙 보기</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
+  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="help">규칙 보기</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
   if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요. 나중에 시작하는 사람은 열차 카드를 ${C.startCards[1] - C.startCards[0]}장 더 받아요.</p>
     <h3>열차 카드 2장 가져오기</h3><p>공개된 카드나 더미에서 골라요. 공개된 만능 카드(무지개열차)를 고르면 그 1장으로 끝나고, 두 번째 장으로는 고를 수 없어요.</p>
     <h3>노선 놓기</h3><p>노선과 같은 색 카드를 칸 수만큼 내요. 회색 노선은 아무 색이나 한 가지로 내고, 만능은 어떤 색으로도 써요. 노선마다 한 사람만 놓을 수 있어요.</p>
@@ -263,6 +265,7 @@ async function join(code, pin) {
 const showTrip = id => { focusT = id; const t = TICKETS[id]; map.inset($('.sheet') && !wide.matches ? Math.max(0, $('.sheet').offsetHeight - $('.dock').offsetHeight) : 0); if ($('.sheet')) map.focus([CITIES[t.a].at, CITIES[t.b].at]); else map.reset(); };
 const DO = {
   async create() { try { enter(await api('/api/rooms')); } catch (e) { toast(e.message); } },
+  async practice() { try { enter(await api('/api/rooms', { practice: true })); } catch (e) { toast(e.message); } },
   resume() { const s = store(localStorage, 'seat'); if (s) join(s.code); },
   unask() { asking = null; history.replaceState(null, '', '/'); render(); },
   async share() {
@@ -288,7 +291,7 @@ const DO = {
   look() { final.hidden = !final.hidden; drawFinal(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { if (!LOUD.has(b.dataset.do)) sound('tap'); DO[b.dataset.do](b.dataset); } });
-const LOUD = new Set(['deck', 'take', 'claim', 'keep', 'tickets', 'start', 'again', 'next', 'skip']); // 곧 다른 소리가 난다
+const LOUD = new Set(['practice', 'deck', 'take', 'claim', 'keep', 'tickets', 'start', 'again', 'next', 'skip']); // 곧 다른 소리가 난다
 // 누를 때마다: 소리를 깨우고, 떠 있던 안내는 손끝을 가리지 않게 치운다
 addEventListener('pointerdown', () => { wake(); clearTimeout(toastTimer); $('#toast').classList.remove('on'); }, true);
 addEventListener('pointerup', () => wake(), true);
@@ -296,9 +299,10 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.data
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 /* ---------- 카드가 날아가는 움직임 ---------- */
+const land = () => $$('.fly').forEach(f => f.remove()); // 날던 카드를 화면에서 치운다
 const boxOf = el => el?.getBoundingClientRect();
 function fly(html, from, to, { delay = 0, big = false, rise = false } = {}) {
-  if (!from || !to || calm.matches || document.hidden) return;
+  if (!from || !to || calm.matches || document.hidden || $('.final')) return;
   const el = document.createElement('div'); el.className = 'fly'; el.innerHTML = html; el.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px`;
   document.body.append(el);
   const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2, s = Math.min(1, to.width / from.width);
@@ -313,7 +317,7 @@ function arrive(old, m) {
   if (!old || !!a !== !!b) awake();
   if (lively && (a.phase !== b.phase || (b.turn === m.seat && a.turn !== b.turn) || a.last !== b.last)) focusT = null; // 새 소식을 가리지 않는다
   render(lively);
-  if (b && !a && old) sound('start');
+  if (b && !a && (old || (b.phase === 'setup' && m.bot !== null))) sound('start');
   if (lively) for (const e of b.log) {
     const mine = e.p === m.seat, plate = boxOf($(`.plate[data-p="${1 - m.seat}"] .face`));
     if (e.t === 'deck' && mine) { const got = KINDS.find(k => b.players[m.seat].hand[k] > a.players[m.seat].hand[k]); if (got) fly(card(got), from.deck, boxOf($(`.own.c-${got}`)), { big: true }); }
@@ -344,7 +348,7 @@ function settle(m) {
     // 끝난 뒤에 다시 들어왔으면 결과부터 보여 준다
     const key = `${m.code}.${m.game.seq}.${r.sides.map(s => s.total)}`, seen = store(sessionStorage, 'seen') === key;
     final = { steps, step: seen ? steps.length : 0, timer: 0, key };
-    sheet = focusT = null; map.fit(); $('#toast').classList.remove('on');
+    sheet = focusT = null; map.fit(); $('#toast').classList.remove('on'); land();
     if (!seen) { ding(); final.timer = setTimeout(advance, calm.matches ? 200 : 1800); }
   }
   drawFinal();

@@ -26,7 +26,7 @@ async function secrets(p) {
   const all = await p.evaluate(() => window.heard); assert.ok(all.length);
   for (const m of all) {
     if (m.type !== 'state') continue;
-    assert.deepEqual(Object.keys(m).sort(), ['again', 'code', 'game', 'here', 'joined', 'pin', 'seat', 'type']); assert.equal(typeof (m.pin ?? ''), 'string');
+    assert.deepEqual(Object.keys(m).sort(), ['again', 'bot', 'code', 'game', 'here', 'joined', 'pin', 'seat', 'type']); assert.equal(typeof (m.pin ?? ''), 'string');
     if (!m.game) continue;
     assert.deepEqual(Object.keys(m.game.players[1 - m.seat]).sort(), ['cards', 'choosing', 'points', 'ticketCount', 'trains']);
     for (const k of ['deck', 'discard', 'tickets']) assert.equal(typeof m.game[k], 'number');

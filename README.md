@@ -3,6 +3,7 @@
 해안 도시 18곳을 철길로 잇는 2인 대결 웹게임. 각자 폰으로 접속합니다. 지도, 그림, 문구는 모두 새로 만들었습니다.
 
 - 로그인 없이 방 번호 6자리로 들어갑니다. 연결이 끊겨도 같은 폰은 자동으로 같은 자리로 돌아옵니다.
+- 상대가 없으면 **혼자 연습하기**로 봇과 둡니다. 봇도 사람과 똑같이 그 자리에서 보이는 것만 보고 둡니다. 나갔다 와도 이어집니다.
 - 다른 폰으로 옮길 때는 방 번호와 **자리 번호 4자리**(본인의 대기실과 메뉴에만 보임)를 넣습니다. 방 번호만 아는 사람은 끊긴 자리에도 앉을 수 없습니다.
 - 상대의 손패, 여행 카드, 더미의 순서는 서버가 보내지 않습니다. 장수만 보냅니다.
 
@@ -14,6 +15,7 @@ npm run dev      # http://localhost:8787
 npm test         # 규칙 테스트
 npm run bot      # 자동 플레이 1,000판 보고서 (판 수: npm run bot -- 5000)
 npm run e2e      # 브라우저 2개로 처음부터 끝까지, 재접속 포함 (dev 서버를 켠 상태에서)
+npm run practice # 혼자 연습을 처음부터 끝까지 (npm run dev -- --var BOT_PACE:0.02 로 켜면 봇이 빨리 둔다)
 npm run sound    # 효과음의 크기와 길이, 소리 켜고 끄기 (dev 서버를 켠 상태에서)
 npm run deploy   # Cloudflare Workers에 배포
 ```
@@ -34,7 +36,7 @@ GitHub 연동으로 배포하려면 Cloudflare의 Workers & Pages에서 이 저�
 | `tools/sound.py` | 원본 녹음을 잘라 `public/snd/`를 만든다 |
 | `tools/map.mjs`, `bake.mjs` | 지도 바탕 그림. 고친 뒤 `npm run bake`로 `public/img/map.webp`를 다시 굽는다 |
 | `tools/fonts.py` | 화면에 쓰는 글자만 남긴 글꼴. **문구를 바꾸면 다시 돌린다** |
-| `bot/` | 자동 플레이 봇과 보고서 ([최근 결과](bot/REPORT.md)) |
+| `bot/` | 혼자 연습의 상대이기도 한 자동 플레이 봇과 보고서 ([최근 결과](bot/REPORT.md)) |
 
 도시를 옮기면 `config.js`의 자리와 `tools/map.mjs`의 땅 모양을 함께 고칩니다.
 

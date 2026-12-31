@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { act, newGame, view } from './public/engine.js';
+import { PRACTICE } from './public/config.js';
+import { choose } from './bot/bot.js';
 
 const json = (o, status = 200) => Response.json(o, { status });
 const KEEP = 14 * 24 * 3600e3; // 이 기간 동안 쓰지 않은 방은 지운다
@@ -13,8 +15,9 @@ export default {
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const room = code => env.ROOMS.get(env.ROOMS.idFromName(code));
     if (pathname === '/api/rooms' && req.method === 'POST') {
+      const { practice } = await req.json().catch(() => ({})) || {};
       for (let i = 0; i < 8; i++) {
-        const code = String(100000 + Math.floor(rng() * 900000)), r = await room(code).open(code);
+        const code = String(100000 + Math.floor(rng() * 900000)), r = await room(code).open(code, practice === true);
         if (r) return json(r);
       }
       return json({ error: '방을 만들지 못했어요. 다시 눌러 주세요' }, 503);
@@ -47,11 +50,33 @@ export class Room extends DurableObject {
     await this.ctx.storage.setAlarm(live.length ? Math.max(Math.min(...live) + STALE + 300, Date.now() + 1000) : r.touched + KEEP);
   }
 
-  async open(code) {
+  async open(code, practice) {
     if (await this.load()) return null;
     const token = crypto.randomUUID();
-    await this.save({ code, seats: [token, null], pins: [this.pin(), null], game: null, wrong: 0, lockedUntil: 0 });
+    await this.save({ code, seats: [token, null], pins: [this.pin(), null], game: null, wrong: 0, lockedUntil: 0, ...(practice ? this.partner(token) : {}) });
     return { code, token };
+  }
+  // 혼자 연습: 맞은편에 봇이 앉아 바로 출발한다. 봇의 자리표는 아무에게도 알려 주지 않으므로 봇의 패도 볼 수 없다
+  partner(token) {
+    const bot = crypto.randomUUID(), first = Math.floor(rng() * 2);
+    return { bot, seats: [token, bot], game: newGame({ first, rng }), next: 1 - first };
+  }
+  here(r, token, except) { return !!token && (token === r.bot || this.present(token, except)); }
+  // 봇이 둘 차례면 잠시 뒤에 둔다. 사람이 나가 있으면 기다리고, 돌아와 연결되면 다시 불린다
+  think(r) {
+    clearTimeout(this.timer);
+    const g = r.game, p = r.bot ? r.seats.indexOf(r.bot) : -1;
+    if (p < 0 || !g || g.phase === 'over' || !this.present(r.seats[1 - p]) || !(g.phase === 'setup' ? g.players[p].offer : g.turn === p)) return;
+    const [a, b] = PRACTICE.think, wait = g.drew ? PRACTICE.second : a + rng() * (b - a) + (g.log.some(e => e.t === 'claim' && e.p !== p) ? PRACTICE.watch : 0);
+    this.timer = setTimeout(() => this.botMove(g.seq).catch(e => console.error('봇이 두지 못했어요', e)), wait * (this.env.BOT_PACE ?? 1));
+  }
+  async botMove(seq) {
+    const r = await this.load(), p = r?.bot ? r.seats.indexOf(r.bot) : -1;
+    if (p < 0 || !r.game || r.game.phase === 'over') return;
+    if (r.game.seq !== seq) return this.think(r); // 그사이에 판이 움직였다
+    r.game = act(r.game, p, choose(view(r.game, p), p, rng), rng); // 사람처럼 그 자리에서 보이는 것만 보고 둔다
+    await this.save(r);
+    this.tell(r);
   }
   pin(not) { let n; do n = String(1000 + Math.floor(rng() * 9000)); while (n === not); return n; }
   // 같은 폰은 자리표(token)로 돌아온다. 자리표가 없는 폰은 빈자리에 앉거나, 자리 번호를 대야 이어받는다.
@@ -94,11 +119,12 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
   tell(r, leaving) {
-    const here = r.seats.map(t => this.present(t, leaving));
+    const here = r.seats.map(t => this.here(r, t, leaving));
     r.seats.forEach((t, seat) => {
-      const msg = JSON.stringify({ type: 'state', code: r.code, seat, pin: r.pins[seat], here, joined: r.seats.map(Boolean), again: r.again ?? null, game: r.game && view(r.game, seat) });
+      const msg = JSON.stringify({ type: 'state', code: r.code, seat, pin: r.pins[seat], here, joined: r.seats.map(Boolean), again: r.again ?? null, bot: r.bot ? r.seats.indexOf(r.bot) : null, game: r.game && view(r.game, seat) });
       for (const w of t ? this.socks(t, leaving) : []) try { w.send(msg); } catch { /* 끊긴 연결 */ }
     });
+    this.think(r);
   }
   async webSocketMessage(ws, text) {
     const r = await this.load(), token = this.ctx.getTags(ws)[0], seat = r ? r.seats.indexOf(token) : -1;
@@ -107,11 +133,11 @@ export class Room extends DurableObject {
       const m = JSON.parse(text), idle = !r.game || r.game.phase === 'over';
       if (m.type === 'swap' && idle) { r.seats.reverse(); r.pins.reverse(); r.game = r.again = null; if (r.next !== undefined) r.next = 1 - r.next; }
       else if (m.type === 'lobby' && idle) { r.game = null; r.again = null; }
-      else if (m.type === 'again' && r.game?.phase === 'over' && r.again == null && r.seats.every(t => this.present(t))) r.again = seat; // 상대가 정산을 다 볼 때까지 기다린다
+      else if (m.type === 'again' && r.game?.phase === 'over' && r.again == null && !r.bot && r.seats.every(t => this.present(t))) r.again = seat; // 상대가 정산을 다 볼 때까지 기다린다
       else if (m.type === 'again' && r.again === seat) return this.tell(r);
-      else if (m.type === 'free' && !r.game && r.seats[1 - seat] && !this.present(r.seats[1 - seat])) r.seats[1 - seat] = r.pins[1 - seat] = null; // 시작 전에 떠난 사람의 자리 비우기
+      else if (m.type === 'free' && !r.game && r.seats[1 - seat] && !this.here(r, r.seats[1 - seat])) r.seats[1 - seat] = r.pins[1 - seat] = null; // 시작 전에 떠난 사람의 자리 비우기
       else if ((m.type === 'start' && !r.game) || (m.type === 'again' && r.game?.phase === 'over')) {
-        if (!r.seats.every(t => this.present(t))) throw new Error('두 사람이 모두 들어와야 출발할 수 있어요');
+        if (!r.seats.every(t => this.here(r, t))) throw new Error('두 사람이 모두 들어와야 출발할 수 있어요');
         const first = r.next ?? Math.floor(rng() * 2); // 첫 판의 선공은 무작위, 다음 판부터는 번갈아
         r.game = newGame({ first, rng }); r.next = 1 - first; r.again = null;
       } else if (m.type === 'act' && r.game && (m.seq === r.game.seq || r.game.phase === 'setup')) r.game = act(r.game, seat, m.action, rng); // 처음 여행 카드는 둘이 동시에 고른다

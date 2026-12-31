@@ -15,6 +15,13 @@ export const CONFIG = {
   lastTrains: 2,       // 기차가 이만큼 이하로 남으면 마지막 차례
 };
 
+// 혼자 연습의 상대가 뜸을 들이는 시간(밀리초). 앞사람의 움직임을 볼 틈을 준다
+export const PRACTICE = {
+  think: [1200, 1900],  // 보통 차례
+  second: 900,          // 두 번째 카드를 가져올 때
+  watch: 900,           // 내가 노선을 놓은 다음에 더 기다리는 시간
+};
+
 // 소리. cues: 효과음마다 [파일, 크기, 빠르기, 늦게 시작하는 초]
 export const SOUND = {
   waves: .3, gull: .12, gullEvery: [25, 70], // 파도와 갈매기의 크기, 갈매기가 우는 간격(초)
