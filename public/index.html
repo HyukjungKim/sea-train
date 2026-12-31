@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>바닷가 완행열차</title>
+<meta name="description" content="둘이서 해안 도시를 잇는 철길 놓기 대결">
+<meta property="og:title" content="바닷가 완행열차">
+<meta property="og:description" content="철길 잇기 한 판 어때요? 눌러서 맞은편 자리에 앉아 주세요.">
+<meta name="theme-color" content="#8fc0bd">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/img/map.webp" as="image">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+// 새 버전이 퍼지는 몇 초 동안 새 파일과 옛 파일이 섞이면 화면이 뜨지 않는다. 그때는 잠시 뒤 다시 불러온다
+addEventListener('error', e => {
+  if (window.booted || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+  let n = 9; try { n = +sessionStorage.getItem('retry') || 0; sessionStorage.setItem('retry', n + 1); } catch {}
+  document.getElementById('app').textContent = n < 8 ? '새 버전을 불러오는 중이에요.' : '화면을 불러오지 못했어요. 새로 고침해 주세요.';
+  if (n < 8) setTimeout(() => location.reload(), 3000);
+}, true);
+</script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
