@@ -15,6 +15,27 @@ export const CONFIG = {
   lastTrains: 2,       // 기차가 이만큼 이하로 남으면 마지막 차례
 };
 
+// 소리. cues: 효과음마다 [파일, 크기, 빠르기, 늦게 시작하는 초]
+export const SOUND = {
+  waves: .3, gull: .12, gullEvery: [25, 70], // 파도와 갈매기의 크기, 갈매기가 우는 간격(초)
+  cues: {
+    tap: [['click', .25]],
+    card: [['card', .7]],
+    foeCard: [['card', .35, .9]],
+    page: [['page', .6]],
+    rail: [['click', .5, .8]],
+    engine: [['engine', .5]],
+    turn: [['bell', .35]],
+    trip: [['bell', .4, 1.26], ['bell', .45, 1.5, .16], ['bell', .5, 1.89, .32]], // 여행을 완성했을 때
+    start: [['toot', .4]],
+    last: [['whistle', .45]],
+    good: [['page', .4], ['bell', .4, 1.5, .45]],
+    bad: [['page', .4], ['gong', .35, .8, .45]],
+    win: [['toot', .35], ['clap', .6, 1, .3]],
+    lose: [['gong', .5, .9], ['clap', .25, 1, .5]],
+  },
+};
+
 export const WILD = 'wild';
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'white', 'black'];
 export const TRAINS = {

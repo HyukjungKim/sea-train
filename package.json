@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.js",
     "bot": "node bot/report.js",
-    "e2e": "node test/e2e.mjs"
+    "e2e": "node test/e2e.mjs",
+    "sound": "node test/sound.mjs"
   },
   "devDependencies": { "wrangler": "4.177.0" }
 }

@@ -71,7 +71,7 @@ export function createMap(host, onTap) {
   }
 
   return {
-    fit, focus, reset() { if (whole) fit(); }, screen: id => { const m = GEO[id].mid; return { x: m.x * k + x, y: m.y * k + y }; },
+    fit, focus, reset() { if (whole) fit(); }, at: q => ({ x: (q.x ?? q[0]) * k + x, y: (q.y ?? q[1]) * k + y }),
     inset(v) { inset = v; paint(); },
     // can: 지금 놓을 수 있는 노선, want: 여행 카드의 남은 구간, have: 이미 이은 구간, pick: 고른 노선, ends: 강조할 도시
     show({ own, can = [], want = [], pick = [], ends = [], dim = false }, lively) {
