@@ -4,6 +4,7 @@
 
 - 로그인 없이 방 번호 6자리로 들어갑니다. 연결이 끊겨도 같은 폰은 자동으로 같은 자리로 돌아옵니다.
 - 상대가 없으면 **혼자 연습하기**로 봇과 둡니다. 봇도 사람과 똑같이 그 자리에서 보이는 것만 보고 둡니다. 나갔다 와도 이어집니다.
+- 처음이면 **배우면서 해 보기**로 갈매기차장이 한 수씩 알려 주는 짧은 판을 둡니다. 서버 없이 화면 안에서만 돕니다.
 - 다른 폰으로 옮길 때는 방 번호와 **자리 번호 4자리**(본인의 대기실과 메뉴에만 보임)를 넣습니다. 방 번호만 아는 사람은 끊긴 자리에도 앉을 수 없습니다.
 - 상대의 손패, 여행 카드, 더미의 순서는 서버가 보내지 않습니다. 장수만 보냅니다.
 
@@ -15,6 +16,7 @@ npm run dev      # http://localhost:8787
 npm test         # 규칙 테스트
 npm run bot      # 자동 플레이 1,000판 보고서 (판 수: npm run bot -- 5000)
 npm run e2e      # 브라우저 2개로 처음부터 끝까지, 재접속 포함 (dev 서버를 켠 상태에서)
+npm run lesson   # 배우는 판을 화면 크기 3가지로 끝까지 (dev 서버를 켠 상태에서)
 npm run practice # 혼자 연습을 처음부터 끝까지 (npm run dev -- --var BOT_PACE:0.02 로 켜면 봇이 빨리 둔다)
 npm run sound    # 효과음의 크기와 길이, 소리 켜고 끄기 (dev 서버를 켠 상태에서)
 npm run deploy   # Cloudflare Workers에 배포
@@ -32,6 +34,7 @@ GitHub 연동으로 배포하려면 Cloudflare의 Workers & Pages에서 이 저�
 | `public/app.js`, `style.css` | 화면 |
 | `public/map.js`, `geo.js` | 확대하는 지도, 노선 모양 |
 | `public/art.js`, `landmarks.js`, `patterns.js` | 열차 카드와 두 주인공, 도시 그림 18개, 색마다 다른 무늬 (모두 SVG) |
+| `public/lesson.js` | 배우는 판의 패와 순서, 갈매기차장의 말 |
 | `public/sound.js`, `snd/` | 파도 소리와 효과음. 크기와 조합은 `config.js`의 `SOUND` |
 | `tools/sound.py` | 원본 녹음을 잘라 `public/snd/`를 만든다 |
 | `tools/map.mjs`, `bake.mjs` | 지도 바탕 그림. 고친 뒤 `npm run bake`로 `public/img/map.webp`를 다시 굽는다 |

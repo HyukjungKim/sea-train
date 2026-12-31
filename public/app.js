@@ -1,5 +1,6 @@
 import { CITIES, COLORS, CONFIG as C, PEOPLE, ROUTES, TRAINS, WILD } from './config.js';
-import { KINDS, TICKETS, canTakeMarket, claimable, longest, mustPass, payments, remaining } from './engine.js';
+import { KINDS, TICKETS, act, canTakeMarket, claimable, longest, mustPass, payments, remaining, view } from './engine.js';
+import { BEATS, TIPS, lesson } from './lesson.js';
 import { back, card, face, figure, scene } from './art.js';
 import { GEO } from './geo.js';
 import { stamp } from './landmarks.js';
@@ -72,15 +73,16 @@ setInterval(() => {
 }, 10000);
 function redial() { const n = net, old = n.ws; n.up = false; dial(n); old.onclose = old.onmessage = null; old.close(); render(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && net) { if (net.ws.readyState > 1 || Date.now() - net.heard > 15000) redial(); awake(); } });
-addEventListener('online', () => net && redial());
+addEventListener('online', () => net && !net.lesson && redial());
 function send(m) {
+  if (net?.lesson) return m.type === 'act' && learnt(m.action);
   if (!net || net.ws.readyState !== 1) return toast('다시 연결하는 중이에요. 잠시만 기다려 주세요');
   if (net.busy) return;
   net.busy = true; net.ws.send(JSON.stringify(m)); render();
 }
 const play = action => send({ type: 'act', seq: net.msg.game.seq, action });
 function leave(draw = true) {
-  if (net) { const n = net; net = null; clearTimeout(n.retry); n.ws?.close(); }
+  if (net) { const n = net; net = null; clearTimeout(n.retry); clearTimeout(n.lesson?.timer); n.ws?.close(); }
   clearTimeout(final?.timer); sheet = focusT = final = map = null; picks = []; offerKey = ''; wasMine = false; shifted = null;
   store(sessionStorage, 'seat', null);
   if (draw) { history.replaceState(null, '', '/'); render(); }
@@ -88,18 +90,60 @@ function leave(draw = true) {
 let lock;
 async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } catch { /* 지원하지 않는 화면 */ } }
 
+/* ---------- 배우는 판 ---------- */
+// 진짜 연결 대신 화면 안의 판을 쓴다. 내용은 lesson.js
+const beat = () => net?.lesson && net.msg.game.phase !== 'over' ? BEATS[net.lesson.at] : null;
+function teach() {
+  leave(false); history.replaceState(null, '', '/');
+  const g = lesson();
+  net = { code: 'lesson' + Date.now(), up: true, tries: 0, heard: Infinity, ws: { readyState: 1, send() {}, close() {} }, lesson: { g, at: 0, eye: '' } };
+  net.msg = { code: net.code, seat: 0, pin: '', here: [true, true], joined: [true, true], again: null, bot: null, game: view(g, 0) };
+  app.innerHTML = ''; arrive(null, net.msg); sound('start');
+}
+function step(p, a) { const n = net, old = n.msg; n.lesson.g = act(n.lesson.g, p, a); n.msg = { ...old, game: view(n.lesson.g, 0) }; arrive(old, n.msg); }
+function turnPage() { net.lesson.at++; net.lesson.busy = false; if (beat()?.want === 'route') focusT = null; render(); }
+// 내가 시킨 대로 두었다
+function learnt(a) { if (beat()?.foe) return; net.lesson.at++; if (beat()?.want === 'route') focusT = null; step(0, a); }
+function coachOk() {
+  const n = net, b = beat(); if (!b?.ok || n.lesson.busy) return;
+  if (!b.foe) return turnPage();
+  n.lesson.busy = true; focusT = null; render();
+  const todo = [...b.foe], go = () => { if (net !== n) return; if (todo.length) { step(1, todo.shift()); n.lesson.timer = setTimeout(go, todo.length ? 1000 : b.then ? 1900 : 1100); } else turnPage(); };
+  n.lesson.timer = setTimeout(go, 600);
+}
+// 지금 눌러도 되는 것인지. 아니면 갈매기차장이 고개를 젓는다
+const ANY = new Set(['menu', 'close', 'leave', 'sound', 'guide', 'help', 'fit', 'coach', 'next', 'look', 'practice', 'learn', 'kind', 'way']);
+function allowed(k, d) {
+  const b = beat(); if (!net?.lesson || ANY.has(k)) return true;
+  return !!b && !net.lesson.busy && (k === 'claim' ? b.want === 'route' && sheet?.route === b.id : b.want === k && (k !== 'take' || d.c === b.c) && (k !== 'trip' || +d.id === b.id));
+}
+function nudge() { sound('tap'); $('.coach')?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), 330); }
+function coach() {
+  const n = net.lesson, b = beat(), say = $('.say'), paying = sheet?.kind === 'pay', text = b ? (paying && b.pay) || b.say : '여행이 끝났어요.';
+  say.className = 'say coach'; if (say.dataset.text !== text) { say.dataset.text = text; say.innerHTML = `${face(1)}<p>${text}</p>`; }
+  $('.game').classList.add('lesson');
+  let ok = $('.map .ok'); if (!ok) { ok = document.createElement('button'); ok.className = 'btn ok'; ok.dataset.do = 'coach'; $('.map').append(ok); }
+  ok.hidden = !b?.ok || n.busy; ok.textContent = b?.ok || '';
+  const aim = b && !n.busy && !(sheet && !paying) ? { trip: `.trip[data-id="${b.id}"]`, take: `.slot[data-c="${b.c}"]`, deck: '.deck', route: paying ? '.sheet > .btn' : null }[b.want] : null;
+  $('.dock').classList.toggle('aiming', !!aim && !paying); if (aim) $(aim)?.classList.add('aim');
+  const see = b && (n.busy && b.then ? b.then : b.see), eye = `${see}|${!!sheet}|${ok.hidden}`; // 이야기하는 곳으로 지도를 옮긴다
+  if (b && eye !== n.eye && !sheet) { map.inset(see && !ok.hidden ? 62 : 0); // 아래쪽 단추에 도시가 가리지 않게
+    if (see) map.focus(see.map(i => CITIES[i].at)); else map.fit(); }
+  n.eye = eye;
+}
+
 /* ---------- 첫 화면과 대기실 ---------- */
 const title = `<h1 class="title"><span>바닷가</span><span>완행열차</span></h1>`;
 let asking = null; // 자리 번호를 묻는 방
 const speaker = () => `<button class="round speaker" data-do="sound" aria-pressed="${!quiet}" aria-label="소리 ${quiet ? '켜기' : '끄기'}"><svg viewBox="0 0 24 24"><path d="M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4Z" fill="currentColor"/>${quiet ? '<path d="M16 9.5L21 14.5M21 9.5L16 14.5"/>' : '<path d="M15.5 9.2Q17.6 12 15.5 14.8M18.3 6.8Q22 12 18.3 17.2"/>'}</svg></button>`;
 function home() {
-  const last = store(localStorage, 'seat');
+  const last = store(localStorage, 'seat'), fresh = !store(localStorage, 'learned'), btn = (k, t, main) => `<button class="btn ${main ? '' : 'quiet'}" data-do="${k}">${t}</button>`;
   app.innerHTML = `<main class="home">${scene()}${title}<section class="desk">
     ${asking ? `<form class="enter" data-form="pin"><p>${asking}번 방은 두 자리가 모두 찼어요. 내 자리라면 자리 번호 4자리를 넣어 주세요. 원래 폰의 메뉴에서 볼 수 있어요.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="자리 번호 4자리" aria-label="자리 번호 4자리"><button class="btn">이어받기</button></form><button class="link" data-do="unask">처음으로</button>`
-    : `<p class="what">카드를 모아 바닷가 도시를 철길로 이어요.<br>점수를 더 많이 모으면 이겨요!</p>${last ? `<button class="btn" data-do="resume">${last.code}번 방 이어서 하기</button>` : ''}
-    ${last ? '<div class="row">' : ''}<button class="btn ${last ? 'quiet' : ''}" data-do="create">방 만들기</button><button class="btn quiet" data-do="practice">혼자 연습하기</button>${last ? '</div>' : ''}
+    : `<p class="what">카드를 모아 바닷가 도시를 철길로 이어요.<br>점수를 더 많이 모으면 이겨요!</p>${fresh ? btn('learn', '처음이에요! 배우면서 해 보기', true) : ''}${last ? btn('resume', `${last.code}번 방 이어서 하기`, !fresh) : ''}
+    ${fresh || last ? `<div class="row">${btn('create', '방 만들기')}${btn('practice', '혼자 연습하기')}</div>` : btn('create', '방 만들기', true) + btn('practice', '혼자 연습하기')}
     <form class="enter" data-form="code"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn quiet">들어가기</button></form>
-    <button class="link" data-do="guide">그림으로 보는 게임 방법</button>`}
+    <div class="row"><button class="link" data-do="guide">${fresh ? '그림으로 보는 ' : ''}게임 방법</button>${fresh ? '' : '<button class="link" data-do="learn">배우는 판</button>'}</div>`}
   </section>${speaker()}</main>${panel()}`;
 }
 function lobby({ seat, here, joined, code, pin, bot }) {
@@ -192,7 +236,7 @@ const OVER = new Set(['menu', 'help', 'guide']); // 여행 카드를 고르는 �
 function game(m, lively) {
   frame(); plates(m); drawMarket(m); drawHand(); drawTrips(m);
   const { game: g, seat } = m, [tone, text] = sayText(m), say = $('.say');
-  say.className = 'say ' + tone; if (say.textContent !== text) { say.textContent = text; say.style.fontSize = ''; for (let s = 14; s > 12 && say.scrollWidth > say.clientWidth; s -= .5) say.style.fontSize = s - .5 + 'px'; }
+  if (net.lesson) say.className = 'say coach'; else { say.className = 'say ' + tone; } if (!net.lesson && say.textContent !== text) { say.textContent = text; say.style.fontSize = ''; for (let s = 14; s > 12 && say.scrollWidth > say.clientWidth; s -= .5) say.style.fontSize = s - .5 + 'px'; }
   const offer = me().offer;
   if (offer) { const key = offer.join(); if (key !== offerKey) { offerKey = key; picks = []; focusT = null; } if (!OVER.has(sheet?.kind)) sheet = { kind: 'offer' }; }
   else if (offerKey) { if (sheet?.kind === 'offer') sheet = null; focusT = null; offerKey = ''; map.inset(0); map.fit(); }
@@ -200,11 +244,12 @@ function game(m, lively) {
   if (sheet?.kind === 'askTickets' && !free()) sheet = null;
   $('.layer').innerHTML = panel();
   const t = focusT === null ? null : TICKETS[focusT], w = t && remaining(g.owners, seat, t.a, t.b);
-  map.show({ own: g.owners, can: free() && !g.drew ? claimable(g, seat).map(r => r.id) : [], want: w?.routes || [], ends: t ? [t.a, t.b] : [], pick: sheet?.kind === 'pay' ? [sheet.route] : sheet?.kind === 'which' ? sheet.ids : [], dim: !!t }, lively);
+  map.show({ own: g.owners, can: net.lesson ? (beat()?.want === 'route' ? [beat().id] : []) : free() && !g.drew ? claimable(g, seat).map(r => r.id) : [], want: w?.routes || [], ends: t ? [t.a, t.b] : [], pick: sheet?.kind === 'pay' ? [sheet.route] : sheet?.kind === 'which' ? sheet.ids : [], dim: !!t }, lively);
   // 창이 고른 노선을 가리면 지도를 옮기고, 닫으면 되돌린다
   const cover = sheet?.kind === 'pay' && !wide.matches ? Math.max(0, $('.sheet').offsetHeight - $('.dock').offsetHeight) : 0;
   if (cover && shifted !== sheet.route) { const r = ROUTES[sheet.route], low = Math.max(...[r.a, r.b].map(c => map.at(CITIES[c].at).y)); if (low > $('.map').clientHeight - cover - 14) { shifted = sheet.route; map.inset(cover); map.focus([CITIES[r.a].at, CITIES[r.b].at]); } }
   else if (sheet?.kind !== 'pay' && shifted !== null) { shifted = null; if (!offer) { map.inset(0); map.fit(); } }
+  if (net.lesson) coach();
   if (g.phase === 'over') settle(m); else if (final) { clearTimeout(final.timer); final = null; $('.final')?.remove(); }
 }
 
@@ -224,7 +269,7 @@ function guide() {
     ${step(2, `<span class="fan">${card('blue')}${card('red')}</span>`, '카드를 모아요', '내 차례에 열차 카드를 2장 가져와요.')}
     ${step(3, `<span class="fan three">${card('red').repeat(3)}</span>${way}`, '철길을 놓아요', '또는 모은 카드로 노선을 놓아요. 빨강 3칸은 빨강 카드 3장!')}
   </ol><p class="goal">긴 노선일수록 점수가 커요. 못 이은 목표는 점수를 잃어요.<br>기차를 거의 다 쓰면 끝나고, 점수가 많은 쪽이 이겨요.</p>
-  <button class="btn" data-do="close">알겠어요</button><button class="link" data-do="help">자세한 규칙 보기</button>`;
+  <button class="btn" data-do="close">알겠어요</button><div class="row">${net ? '' : '<button class="link" data-do="learn">직접 해 보며 배우기</button>'}<button class="link" data-do="help">자세한 규칙 보기</button></div>`;
 }
 function panel() {
   if (!sheet) return '';
@@ -240,6 +285,7 @@ function panel() {
   }
   if (sheet.kind === 'which') return wrap('which', `<h2>어느 노선인가요?</h2><div class="picks">${sheet.ids.map(id => { const r = ROUTES[id]; return `<button class="btn quiet" data-do="route" data-id="${id}"><i class="chip c-${r.color}"></i>${routeName(r)}, ${TRAINS[r.color].color} ${r.len}칸</button>`; }).join('')}</div>`);
   if (sheet.kind === 'askTickets') return wrap('', `<h2>여행 카드를 뽑을까요?</h2><p>${Math.min(C.offer, g.tickets)}장을 보고 1장 이상 꼭 골라야 해요. 뽑으면 이번 차례를 써요. 남은 여행 카드는 ${g.tickets}장이에요.</p><div class="row"><button class="btn quiet" data-do="close">그만두기</button><button class="btn" data-do="tickets">뽑기</button></div>`);
+  if (sheet.kind === 'menu' && net.lesson) return wrap('', `<h2>배우는 판</h2><p>언제든 첫 화면에서 처음부터 다시 배울 수 있어요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">그만 배우기</button></div>`);
   if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
   if (sheet.kind === 'guide') return wrap('guide', guide());
   if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요. 나중에 시작하는 사람은 열차 카드를 ${C.startCards[1] - C.startCards[0]}장 더 받아요.</p>
@@ -265,6 +311,7 @@ function openRoute(id) {
 }
 function tapRoute(ids) {
   if (me().offer) return;
+  if (net.lesson) { const b = beat(); if (sheet) { sheet = null; return render(); } return b?.want === 'route' && ids.includes(b.id) ? openRoute(b.id) : nudge(); }
   if (!ids.length) { if (sheet || focusT !== null) { sheet = null; focusT = null; render(); } return; }
   if (ids.length === 1) return openRoute(ids[0]);
   sheet = { kind: 'which', ids }; focusT = null; render();
@@ -280,6 +327,7 @@ const showTrip = id => { focusT = id; const t = TICKETS[id]; map.inset($('.sheet
 const DO = {
   async create() { try { enter(await api('/api/rooms')); } catch (e) { toast(e.message); } },
   async practice() { try { enter(await api('/api/rooms', { practice: true })); } catch (e) { toast(e.message); } },
+  learn() { teach(); }, coach() { coachOk(); },
   resume() { const s = store(localStorage, 'seat'); if (s) join(s.code); },
   unask() { asking = null; history.replaceState(null, '', '/'); render(); },
   async share() {
@@ -304,8 +352,8 @@ const DO = {
   next() { advance(); }, skip() { clearTimeout(final.timer); final.step = final.steps.length; drawFinal(); ding(); },
   look() { final.hidden = !final.hidden; drawFinal(); },
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { if (!LOUD.has(b.dataset.do)) sound('tap'); DO[b.dataset.do](b.dataset); } });
-const LOUD = new Set(['practice', 'deck', 'take', 'claim', 'keep', 'tickets', 'start', 'again', 'next', 'skip']); // 곧 다른 소리가 난다
+document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { if (!allowed(b.dataset.do, b.dataset)) return nudge(); if (!LOUD.has(b.dataset.do)) sound('tap'); DO[b.dataset.do](b.dataset); if (b.dataset.do === 'trip' && beat()?.want === 'trip') turnPage(); } });
+const LOUD = new Set(['practice', 'learn', 'deck', 'take', 'claim', 'keep', 'tickets', 'start', 'again', 'next', 'skip']); // 곧 다른 소리가 난다
 // 누를 때마다: 소리를 깨우고, 떠 있던 안내는 손끝을 가리지 않게 치운다
 addEventListener('pointerdown', () => { wake(); clearTimeout(toastTimer); $('#toast').classList.remove('on'); }, true);
 addEventListener('pointerup', () => wake(), true);
@@ -346,7 +394,8 @@ function arrive(old, m) {
       sound('engine'); for (let i = 0; i < r.len; i++) sound('rail', .12 + i * .11);
       fly(`<b class="gain t${e.p}">+${C.points[r.len]}</b>`, { left: box.left + at.x - 24, top: box.top + at.y - 16, width: 48, height: 32 }, boxOf(who), { delay: 550, rise: true });
       const done = mine ? b.players[m.seat].tickets.filter(id => !tripState(a, m.seat, id) && tripState(b, m.seat, id) === 'done') : [];
-      if (done.length && b.phase !== 'over') { sound('trip', .9); toast(`여행 완성! ${done.map(id => `${city(TICKETS[id].a)} – ${city(TICKETS[id].b)} +${TICKETS[id].points}점`).join(', ')}`); }
+      if (done.length && net.lesson) sound('trip', .9);
+      else if (done.length && b.phase !== 'over') { sound('trip', .9); toast(`여행 완성! ${done.map(id => `${city(TICKETS[id].a)} – ${city(TICKETS[id].b)} +${TICKETS[id].points}점`).join(', ')}`); }
     }
   }
   if (b && b.phase === 'play') { const mine = myTurn(); if (mine && !wasMine && lively) { sound('turn', b.log.some(e => e.t === 'claim') ? .9 : .25); navigator.vibrate?.(25); $('.say').animate?.([{ transform: 'scale(1.03)' }, { transform: 'none' }], 300); } wasMine = mine; document.title = mine ? '내 차례! 바닷가 완행열차' : '바닷가 완행열차'; }
@@ -364,7 +413,7 @@ function settle(m) {
     const key = `${m.code}.${m.game.seq}.${r.sides.map(s => s.total)}`, seen = store(sessionStorage, 'seen') === key;
     final = { steps, step: seen ? steps.length : 0, timer: 0, key };
     sheet = focusT = null; map.fit(); $('#toast').classList.remove('on'); land();
-    if (!seen) { ding(); final.timer = setTimeout(advance, calm.matches ? 200 : 1800); }
+    if (!seen) { ding(); if (!m.code.startsWith('lesson')) final.timer = setTimeout(advance, calm.matches ? 200 : 1800); }
   }
   drawFinal();
 }
@@ -376,7 +425,7 @@ function advance() {
   if (!final) return;
   clearTimeout(final.timer); final.step = Math.min(final.steps.length, final.step + 1);
   drawFinal(); ding();
-  if (final.step < final.steps.length) final.timer = setTimeout(advance, calm.matches ? 200 : 2100);
+  if (final.step < final.steps.length && !net.lesson) final.timer = setTimeout(advance, calm.matches ? 200 : 2100);
 }
 function drawFinal() {
   const m = net.msg, g = m.game, r = g.result, over = final.step >= final.steps.length, shown = final.steps.slice(0, final.step + 1), now = final.steps[final.step];
@@ -392,11 +441,13 @@ function drawFinal() {
     : now.k === 'routes' ? `<div class="reveal"><h3>놓은 철길</h3><p class="duo"><b class="t0">${r.sides[0].routes}점</b><b class="t1">${r.sides[1].routes}점</b></p></div>`
     : now.k === 'longest' ? `<div class="reveal"><h3>가장 긴 철길</h3><p class="duo"><b class="t0">${r.sides[0].longest.len}칸${r.sides[0].bonus ? ` +${r.sides[0].bonus}` : ''}</b><b class="t1">${r.sides[1].longest.len}칸${r.sides[1].bonus ? ` +${r.sides[1].bonus}` : ''}</b></p></div>`
     : `<div class="reveal flip" data-step="${final.step}"><h3 class="t${now.p}">${PEOPLE[now.p].name}의 여행</h3>${ticket(now.id, 'div', now.done ? 'done' : 'lost', '')}<em class="${now.done ? 'good' : 'bad'}">${now.done ? '이었어요' : '못 이었어요'} ${now.done ? '+' : '−'}${TICKETS[now.id].points}</em></div>`;
+  const tip = net.lesson ? over ? TIPS.end : TIPS[now.k === 'ticket' ? (now.done ? 'done' : 'lost') : now.k] : '';
+  if (tip && over) { store(localStorage, 'learned', true); store(localStorage, 'guide', true); }
   const list = p => { const s = r.sides[p]; return `<div class="side t${p}"><ul>${shown.map(x => x.k === 'routes' ? `<li>철길<b>${s.routes}</b></li>` : x.k === 'longest' ? `<li>가장 긴 철길 ${s.longest.len}칸<b>${s.bonus ? '+' + s.bonus : 0}</b></li>` : x.p === p ? `<li class="${x.done ? '' : 'lost'}"><span>${city(TICKETS[x.id].a)}<br>${city(TICKETS[x.id].b)}</span><b>${x.done ? '+' : '−'}${TICKETS[x.id].points}</b></li>` : '').join('')}</ul></div>`; };
   const waiting = m.again === m.seat, asked = m.again !== null && !waiting;
   el.innerHTML = `<div class="show"><svg class="rays" viewBox="-200 -200 400 400" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<path d="M0 0L-54 -960H54Z" transform="rotate(${i * 22.5})"/>`).join('')}<circle r="86"/></svg><h2>${head}</h2><div class="pair">${[0, 1].map(p => `<div class="t${p}">${figure(p, mood(p), over && win === p ? 'jump' : '')}<b>${PEOPLE[p].name}${p === m.seat ? ' (나)' : ''}</b><strong>${total(p)}</strong></div>`).join('')}</div></div>
-    <div class="stage ${over ? 'end' : ''}">${stage}</div><div class="sides">${list(0)}${list(1)}</div>
-    <div class="foot">${over ? `<button class="btn" data-do="again" ${waiting || !m.here[1 - m.seat] ? 'disabled' : ''}>${waiting ? '상대를 기다리고 있어요' : !m.here[1 - m.seat] ? '상대의 연결이 끊겼어요' : asked ? '상대가 기다려요. 한 판 더!' : '한 판 더'}</button><div class="row"><button class="btn quiet" data-do="look">지도 보기</button><button class="btn quiet" data-do="lobby">대기실로</button></div>` : `<div class="row"><button class="btn quiet" data-do="skip">모두 보기</button><button class="btn" data-do="next">다음</button></div>`}</div>`;
+    <div class="stage ${over ? 'end' : ''}">${tip && over ? '' : stage}${tip ? `<p class="tip">${tip}</p>` : ''}</div><div class="sides">${list(0)}${list(1)}</div>
+    <div class="foot">${net.lesson ? over ? '<button class="btn" data-do="practice">혼자 연습하기</button><div class="row"><button class="btn quiet" data-do="learn">다시 배우기</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>' : '<button class="btn" data-do="next">다음</button>' : over ? `<button class="btn" data-do="again" ${waiting || !m.here[1 - m.seat] ? 'disabled' : ''}>${waiting ? '상대를 기다리고 있어요' : !m.here[1 - m.seat] ? '상대의 연결이 끊겼어요' : asked ? '상대가 기다려요. 한 판 더!' : '한 판 더'}</button><div class="row"><button class="btn quiet" data-do="look">지도 보기</button><button class="btn quiet" data-do="lobby">대기실로</button></div>` : `<div class="row"><button class="btn quiet" data-do="skip">모두 보기</button><button class="btn" data-do="next">다음</button></div>`}</div>`;
   const box = $$('.side ul', el); box.forEach(b => { b.scrollTop = over ? 0 : b.scrollHeight; });
 }
 

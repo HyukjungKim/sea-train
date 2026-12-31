@@ -4,6 +4,7 @@ import { CITIES, COLORS, CONFIG as C, PEOPLE, ROUTES, TICKET_PAIRS, TRAINS, WILD
 import { KINDS, TICKETS, act, canClaim, claimable, connected, longest, mustPass, newGame, payments, remaining, view } from '../public/engine.js';
 import { play, seeded } from '../bot/play.js';
 import { choose } from '../bot/bot.js';
+import { BEATS, lesson } from '../public/lesson.js';
 
 const rng = seeded(1), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 const tally = g => { const n = Object.fromEntries(KINDS.map(k => [k, 0])); for (const c of [...g.deck, ...g.discard, ...g.market]) n[c]++; for (const p of g.players) for (const k of KINDS) n[k] += p.hand[k]; return n; };
@@ -181,3 +182,17 @@ test('아무렇게나 두어도 멈추지 않는다 (카드를 쌓아 두는 사
   }
 });
 assert.ok(COLORS.length === 8);
+
+test('배우는 판은 정해진 순서로 끝까지 갈 수 있고 배우는 사람이 이긴다', () => {
+  let g = lesson();
+  const me = () => g.players[0];
+  for (const b of BEATS) {
+    if (b.want === 'take') { assert.ok(g.market.includes(b.c)); g = act(g, 0, { type: 'market', i: g.market.indexOf(b.c) }); }
+    if (b.want === 'deck') { g = act(g, 0, { type: 'deck' }); assert.equal(me().hand.wild, 1); }
+    if (b.want === 'route') { const w = payments(me().hand, ROUTES[b.id]); assert.equal(w.length, 1); g = act(g, 0, { type: 'claim', route: b.id, color: w[0].color, wild: w[0].wild }); }
+    for (const a of b.foe || []) g = act(g, 1, a);
+  }
+  assert.equal(g.phase, 'over'); assert.equal(g.result.winner, 0);
+  assert.deepEqual(g.result.sides.map(s => s.tickets[0].done), [true, false]);
+  console.log('배우는 판 점수', g.result.sides.map(s => s.total));
+});
