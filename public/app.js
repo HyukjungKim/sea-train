@@ -3,6 +3,7 @@ import { KINDS, TICKETS, canTakeMarket, claimable, longest, mustPass, payments, 
 import { back, card, face, figure, scene } from './art.js';
 import { GEO } from './geo.js';
 import { stamp } from './landmarks.js';
+import { PAINT, marks } from './patterns.js';
 import { createMap } from './map.js';
 import { mute, shore, sound, wake } from './sound.js';
 
@@ -95,10 +96,10 @@ function home() {
   const last = store(localStorage, 'seat');
   app.innerHTML = `<main class="home">${scene()}${title}<section class="desk">
     ${asking ? `<form class="enter" data-form="pin"><p>${asking}번 방은 두 자리가 모두 찼어요. 내 자리라면 자리 번호 4자리를 넣어 주세요. 원래 폰의 메뉴에서 볼 수 있어요.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="자리 번호 4자리" aria-label="자리 번호 4자리"><button class="btn">이어받기</button></form><button class="link" data-do="unask">처음으로</button>`
-    : `${last ? `<button class="btn" data-do="resume">${last.code}번 방 이어서 하기</button>` : ''}
+    : `<p class="what">카드를 모아 바닷가 도시를 철길로 이어요.<br>점수를 더 많이 모으면 이겨요!</p>${last ? `<button class="btn" data-do="resume">${last.code}번 방 이어서 하기</button>` : ''}
     ${last ? '<div class="row">' : ''}<button class="btn ${last ? 'quiet' : ''}" data-do="create">방 만들기</button><button class="btn quiet" data-do="practice">혼자 연습하기</button>${last ? '</div>' : ''}
     <form class="enter" data-form="code"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호 6자리"><button class="btn quiet">들어가기</button></form>
-    <button class="link" data-do="help">둘이서 철길을 이어요. 규칙 보기</button>`}
+    <button class="link" data-do="guide">그림으로 보는 게임 방법</button>`}
   </section>${speaker()}</main>${panel()}`;
 }
 function lobby({ seat, here, joined, code, pin, bot }) {
@@ -109,7 +110,7 @@ function lobby({ seat, here, joined, code, pin, bot }) {
     <p class="about">${PEOPLE[seat].about}. 다른 폰으로 옮길 때 쓸 내 자리 번호: <b>${pin}</b></p>
     ${full ? '<button class="btn" data-do="start">출발하기</button>' : '<button class="btn" data-do="share">초대 링크 보내기</button>'}
     <div class="row">${solo ? '' : full ? '<button class="btn quiet" data-do="share">초대 링크</button>' : joined[foe] && !here[foe] ? '<button class="btn quiet" data-do="free">상대 자리 비우기</button>' : ''}<button class="btn quiet" data-do="swap">자리 바꾸기</button></div>
-    <div class="row"><button class="link" data-do="help">규칙 보기</button><button class="link" data-do="leave">나가기</button></div>
+    <div class="row"><button class="link" data-do="guide">게임 방법</button><button class="link" data-do="leave">나가기</button></div>
   </section>${speaker()}</main>${panel()}`;
 }
 
@@ -164,7 +165,7 @@ function sayText({ game: g, seat, here }) {
     const last = g.last !== null ? '마지막 차례! ' : '';
     if (me().offer) return ['mine', '여행 카드를 골라 주세요.'];
     if (g.drew) return ['mine', '한 장 더 가져오세요. 공개된 만능 카드는 안 돼요.'];
-    return ['mine', n && !g.log.every(e => e.p === seat) ? last + (n.length > 22 ? '' : '내 차례! ') + n : last + '내 차례예요. 카드, 노선, 여행 중 하나를 골라요.'];
+    return ['mine', n && !g.log.every(e => e.p === seat) ? last + (n.length > 22 ? '' : '내 차례! ') + n : last + (claimable(g, seat).length ? '내 차례! 카드 2장 가져오기, 또는 빛나는 노선 놓기' : '내 차례! 열차 카드 2장을 가져오세요.')];
   }
   return ['', n || `${foe}의 차례예요.`];
 }
@@ -187,7 +188,7 @@ function drawTrips({ game: g, seat }) {
   const list = $('.trips .list'), edge = () => list.classList.toggle('cut', list.scrollLeft + list.clientWidth < list.scrollWidth - 4);
   list.scrollLeft = at; list.onscroll = edge; edge();
 }
-const OVER = new Set(['menu', 'help']); // 여행 카드를 고르는 중에도 열 수 있는 창
+const OVER = new Set(['menu', 'help', 'guide']); // 여행 카드를 고르는 중에도 열 수 있는 창
 function game(m, lively) {
   frame(); plates(m); drawMarket(m); drawHand(); drawTrips(m);
   const { game: g, seat } = m, [tone, text] = sayText(m), say = $('.say');
@@ -213,6 +214,18 @@ function ticket(id, tag, cls, attr) {
   const t = TICKETS[id];
   return `<${tag} class="ticket ${cls}" ${attr}><span class="pics">${stamp(t.a)}${stamp(t.b)}</span><span class="names"><b>${city(t.a)}</b><b>${city(t.b)}</b></span><span class="pts">${t.points}<small>점</small></span></${tag}>`;
 }
+// 그림으로 보는 게임 방법. 처음 하는 사람에게는 첫 여행 카드를 고르기 전에 한 번 저절로 보인다
+function guide() {
+  const dot = x => `<circle cx="${x}" cy="13" r="6" fill="#fffaf0" stroke="#2b3f4a" stroke-width="2"/><circle cx="${x}" cy="13" r="2.4" fill="#d9654a"/>`;
+  const way = `<svg viewBox="0 0 100 26" aria-hidden="true">${[0, 1, 2].map(i => `<g transform="translate(${27 + i * 23} 13)"><rect x="-10" y="-5.5" width="20" height="11" rx="2" fill="${PAINT.red[0]}" stroke="#2b3f4a"/>${marks('red', 20)}</g>`).join('')}${dot(8)}${dot(92)}</svg>`;
+  const step = (n, art, h, t) => `<li><span class="art">${art}</span><div><h3><i>${n}</i>${h}</h3><p>${t}</p></div></li>`;
+  return `<h2>두 도시를 철길로 이어요</h2><ol>
+    ${step(1, `<span class="duet">${stamp(0)}${stamp(4)}</span>`, '목표를 받아요', '여행 카드에 적힌 두 도시를 내 철길로 이으면 점수를 얻어요.')}
+    ${step(2, `<span class="fan">${card('blue')}${card('red')}</span>`, '카드를 모아요', '내 차례에 열차 카드를 2장 가져와요.')}
+    ${step(3, `<span class="fan three">${card('red').repeat(3)}</span>${way}`, '철길을 놓아요', '또는 모은 카드로 노선을 놓아요. 빨강 3칸은 빨강 카드 3장!')}
+  </ol><p class="goal">긴 노선일수록 점수가 커요. 못 이은 목표는 점수를 잃어요.<br>기차를 거의 다 쓰면 끝나고, 점수가 많은 쪽이 이겨요.</p>
+  <button class="btn" data-do="close">알겠어요</button><button class="link" data-do="help">자세한 규칙 보기</button>`;
+}
 function panel() {
   if (!sheet) return '';
   const wrap = (cls, h, close = true) => `<section class="sheet ${cls}">${close ? '<button class="x" data-do="close" aria-label="닫기">✕</button>' : ''}${h}</section>`;
@@ -227,7 +240,8 @@ function panel() {
   }
   if (sheet.kind === 'which') return wrap('which', `<h2>어느 노선인가요?</h2><div class="picks">${sheet.ids.map(id => { const r = ROUTES[id]; return `<button class="btn quiet" data-do="route" data-id="${id}"><i class="chip c-${r.color}"></i>${routeName(r)}, ${TRAINS[r.color].color} ${r.len}칸</button>`; }).join('')}</div>`);
   if (sheet.kind === 'askTickets') return wrap('', `<h2>여행 카드를 뽑을까요?</h2><p>${Math.min(C.offer, g.tickets)}장을 보고 1장 이상 꼭 골라야 해요. 뽑으면 이번 차례를 써요. 남은 여행 카드는 ${g.tickets}장이에요.</p><div class="row"><button class="btn quiet" data-do="close">그만두기</button><button class="btn" data-do="tickets">뽑기</button></div>`);
-  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="help">규칙 보기</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
+  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
+  if (sheet.kind === 'guide') return wrap('guide', guide());
   if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요. 나중에 시작하는 사람은 열차 카드를 ${C.startCards[1] - C.startCards[0]}장 더 받아요.</p>
     <h3>열차 카드 2장 가져오기</h3><p>공개된 카드나 더미에서 골라요. 공개된 만능 카드(무지개열차)를 고르면 그 1장으로 끝나고, 두 번째 장으로는 고를 수 없어요.</p>
     <h3>노선 놓기</h3><p>노선과 같은 색 카드를 칸 수만큼 내요. 회색 노선은 아무 색이나 한 가지로 내고, 만능은 어떤 색으로도 써요. 노선마다 한 사람만 놓을 수 있어요.</p>
@@ -275,7 +289,7 @@ const DO = {
   start() { send({ type: 'start' }); }, swap() { send({ type: 'swap' }); }, free() { send({ type: 'free' }); },
   again() { send({ type: 'again' }); }, lobby() { send({ type: 'lobby' }); }, leave() { leave(); },
   sound() { quiet = !quiet; store(localStorage, 'quiet', quiet); mute(quiet); render(); },
-  help() { sheet = { kind: 'help' }; render(); }, menu() { sheet = { kind: 'menu' }; render(); },
+  help() { sheet = { kind: 'help' }; render(); }, guide() { sheet = { kind: 'guide' }; store(localStorage, 'guide', true); render(); }, menu() { sheet = { kind: 'menu' }; render(); },
   close() { sheet = null; render(); }, fit() { map.fit(); },
   deck() { play({ type: 'deck' }); }, take(d) { play({ type: 'market', i: +d.i }); },
   kind(d) { const t = TRAINS[d.c]; toast(`${t.name}: ${t.color}, ${t.mark}, ${me().hand[d.c]}장`); },
@@ -315,6 +329,7 @@ function arrive(old, m) {
   if (!a || !b || a.phase !== b.phase) { if (!b || a?.phase === 'over') { sheet = null; focusT = null; } }
   const from = lively && { deck: boxOf($('.deck')), slots: $$('.market .slot').slice(1).map(boxOf) }, market = a?.market;
   if (!old || !!a !== !!b) awake();
+  if (b?.phase === 'setup' && b.players[m.seat].offer && !store(localStorage, 'guide')) { store(localStorage, 'guide', true); sheet = { kind: 'guide' }; }
   if (lively && (a.phase !== b.phase || (b.turn === m.seat && a.turn !== b.turn) || a.last !== b.last)) focusT = null; // 새 소식을 가리지 않는다
   render(lively);
   if (b && !a && (old || (b.phase === 'setup' && m.bot !== null))) sound('start');

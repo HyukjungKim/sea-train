@@ -13,8 +13,9 @@ await c.exposeFunction('keep', m => { heard.push(m); });
 const p = await c.newPage(); p.setDefaultTimeout(12000); p.on('pageerror', e => errors.push(e.message));
 const go = k => p.click(`[data-do="${k}"]`), last = () => p.evaluate(() => window.last), shot = n => p.screenshot({ path: `${SHOTS}${n}.png` });
 const mine = m => { const g = m.game; return g.phase === 'setup' ? !!g.players[m.seat].offer : g.turn === m.seat; };
-await p.goto(URL_); await p.waitForTimeout(400); await shot('p1-home'); await go('practice'); await p.waitForSelector('.sheet.offer'); await p.waitForTimeout(300); await shot('p2-offer');
-await p.locator('.ticket').first().click(); await go('menu'); await go('help'); await p.waitForSelector('.help'); await go('close'); await p.waitForSelector('.ticket.on'); // 고르는 중에도 메뉴와 규칙을 볼 수 있다
+await p.goto(URL_); await p.waitForTimeout(400); await shot('p1-home'); await go('practice'); await p.waitForSelector('.sheet.guide'); await p.waitForTimeout(300); await shot('p1-guide'); await go('close'); await p.waitForSelector('.sheet.offer'); // 처음에는 게임 방법이 한 번 저절로 보인다
+ await p.waitForTimeout(300); await shot('p2-offer');
+await p.locator('.ticket').first().click(); await go('menu'); await go('guide'); await go('help'); await p.waitForSelector('.help'); await go('close'); await p.waitForSelector('.ticket.on'); // 고르는 중에도 메뉴와 규칙을 볼 수 있다
 const m0 = await last(), code = m0.code; assert.equal(m0.bot, 1 - m0.seat);
 const join = body => p.evaluate(async ([c, b]) => (await fetch(`/api/rooms/${c}/join`, { method: 'POST', body: JSON.stringify(b) })).json(), [code, body]);
 assert.ok((await join({})).needPin && (await join({ token: 'bot' })).needPin && (await join({ pin: null })).error);

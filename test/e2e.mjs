@@ -16,7 +16,7 @@ const shot = (p, n) => p.screenshot({ path: `${SHOTS}${n}.png` });
 async function phone(w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce', ignoreHTTPSErrors: true });
   // 서버가 이 창에 보낸 것을 모두 엿본다
-  await ctx.addInitScript(() => { window.heard = []; const W = window.WebSocket; window.WebSocket = class extends W { constructor(...a) { super(...a); this.addEventListener('message', e => { if (e.data[0] === '{') { const m = JSON.parse(e.data); window.heard.push(m); if (m.type === 'state') window.last = m; } }); } }; });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sea.guide', 'true'); } catch { /* 빈 창 */ } window.heard = []; const W = window.WebSocket; window.WebSocket = class extends W { constructor(...a) { super(...a); this.addEventListener('message', e => { if (e.data[0] === '{') { const m = JSON.parse(e.data); window.heard.push(m); if (m.type === 'state') window.last = m; } }); } }; });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text()); });
   return p;
 }
@@ -103,7 +103,7 @@ for (;;) {
       for (const q of ps) assert.ok(await q.locator('.zoom').isHidden(), '지도 전체가 보여야 해요');
       for (const q of ps) assert.ok(await letters(q) >= 12, `글자가 작아요 ${await letters(q)}`);
       const k0 = await a.getAttribute('.cam', 'transform'); await pinch(a); await a.waitForSelector('.zoom:not([hidden])'); assert.ok(await letters(a) > 14); await shot(a, '4-zoom'); await go(a, 'fit'); await a.waitForTimeout(80); assert.equal(await a.getAttribute('.cam', 'transform'), k0); console.log('두 손가락 확대와 되돌리기 확인'); }
-    if (turns === 30) { const w = ps[g.turn]; await shot(w, '7-middle'); await w.click('.trip'); await w.waitForTimeout(100); await shot(w, '7-trip'); await w.click('.trip.on'); assert.equal(await w.locator('.trip.on').count(), 0); await go(w, 'menu'); await shot(w, '7-menu'); await go(w, 'help'); await shot(w, '7-help'); await go(w, 'close'); }
+    if (turns === 30) { const w = ps[g.turn]; await shot(w, '7-middle'); await w.click('.trip'); await w.waitForTimeout(100); await shot(w, '7-trip'); await w.click('.trip.on'); assert.equal(await w.locator('.trip.on').count(), 0); await go(w, 'menu'); await shot(w, '7-menu'); await go(w, 'guide'); await shot(w, '7-guide'); await go(w, 'help'); await shot(w, '7-help'); await go(w, 'close'); }
   }
 }
 for (const [i, p] of ps.entries()) {

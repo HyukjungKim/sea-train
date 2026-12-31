@@ -111,6 +111,13 @@ h2 { font-size: 22px; line-height: 1.25; }
 .x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; font-size: 18px; }
 .sheet.help { overflow: auto; padding-top: 18px; max-height: 92%; display: block; } .sheet.help::before { display: none; } .help h3 { font-size: 18px; margin: 14px 0 2px; } .help > p { margin-top: 4px; }
 .help .x { position: sticky; top: 0; float: right; margin: -8px -8px 0 0; background: var(--paper); border-radius: 50%; z-index: 1; } .help h2 + p { margin-top: 6px; }
+.what, .goal { text-wrap: balance; } .what { text-align: center; font-size: 16px; line-height: 1.4; }
+.sheet.guide { overflow-y: auto; max-height: 96%; gap: 8px; } .sheet.guide::before { display: none; }
+.guide ol { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; } .guide li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--cream); box-shadow: inset 0 0 0 1.5px var(--line); }
+.guide h3 { font-size: 19px; line-height: 1.25; } .guide h3 i { display: inline-block; width: 23px; height: 23px; margin-right: 6px; border-radius: 50%; background: var(--deep); color: var(--cream); font-style: normal; font-size: 16px; line-height: 23px; text-align: center; } .guide li p { font-size: 14.5px; line-height: 1.4; }
+.art { flex: none; width: 100px; display: grid; justify-items: center; gap: 4px; } .art > svg { width: 100%; display: block; } .duet { display: flex; gap: 4px; width: 100%; } .duet .stamp { width: 48px; }
+.fan { display: flex; justify-content: center; } .fan .tcard { width: 40px; } .fan .tcard:first-child { rotate: -7deg; } .fan .tcard:last-child { rotate: 7deg; } .fan.three .tcard { width: 32px; margin: 0 -2px; }
+.guide .goal { font-size: 14.5px; text-align: center; line-height: 1.45; } .guide .link { min-height: 36px; }
 .help table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; text-align: center; } .help td, .help th { padding: 4px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
 .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; margin: 8px 0 14px; text-align: center; font-size: 13px; } .legend .tcard { width: 54px; margin: 0 auto 4px; } .legend b { display: block; font: 400 15px/1.3 var(--title); }
 .ways { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px 4px; }
@@ -160,12 +167,13 @@ h2 { font-size: 22px; line-height: 1.25; }
 @media (orientation: landscape) and (min-width: 600px) {
   #app { --side: clamp(310px, 42vw, 430px); max-width: min(100vw, calc(100dvh * 1.05 + var(--side))); }
   .game { display: grid; grid-template: auto auto 1fr / 1fr var(--side); } .plates { grid-area: 1 / 2; } .say { grid-area: 2 / 2; } .dock { grid-area: 3 / 2; justify-content: flex-end; } .map { grid-area: 1 / 1 / 4 / 2; }
-  .sheet { left: auto; width: var(--side); max-height: 100%; overflow-y: auto; } .sheet.help { max-height: 100%; } .sheet::before, .desk::before { display: none; }
+  .sheet { left: auto; width: var(--side); max-height: 100%; overflow-y: auto; } .sheet.help, .sheet.guide { max-height: 100%; } .sheet::before, .desk::before { display: none; }
   .home { flex-direction: row; } .home .desk { width: var(--side); flex: none; justify-content: center; } .home .scene { width: auto; min-width: 0; height: 100%; } .title { font-size: min(82px, 9.5vw, 15vh); } .board { left: calc((100% - var(--side)) / 2); }
   .who b { font-size: min(16px, 1.95vw); } .side li { padding-block: 4px; }
   .map:has(~ .layer .offer) .menu { top: auto; bottom: 8px; } .map:has(~ .layer .offer) .zoom { top: auto; bottom: 60px; } .seat b { font-size: min(18px, 2vw); }
   .round.speaker { right: calc(var(--side) + 12px); }
   .final { display: grid; grid-template: auto 1fr auto / 1fr var(--side); } .show { grid-area: 1 / 1 / 4 / 2; display: flex; flex-direction: column; justify-content: center; } .figure { height: 38vh; } .final.peek { display: block; left: auto; width: calc(var(--side) - 28px); }
 }
-@media (orientation: landscape) and (max-height: 420px) { .plates { padding-top: 4px; } .desk { overflow-y: auto; } .dock { gap: 5px; padding-block: 5px; } .stage { min-height: 0; padding: 6px; } .reveal .ticket { width: 128px; } .side li { padding: 3px 6px; } }
+@media (orientation: landscape) and (max-height: 420px) { .plates { padding-top: 4px; } .desk { overflow-y: auto; } .dock { gap: 5px; padding-block: 5px; } .what { font-size: 14.5px; }
+  .sheet.guide { width: 100%; } .guide ol { flex-direction: row; } .guide li { flex: 1; flex-direction: column; gap: 6px; text-align: center; } .art { height: 66px; align-content: center; } .stage { min-height: 0; padding: 6px; } .reveal .ticket { width: 128px; } .side li { padding: 3px 6px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .scene .ride { transform: translateX(225px); } }

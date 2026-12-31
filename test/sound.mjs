@@ -21,7 +21,7 @@ const heard = await a.evaluate(async () => {
 });
 for (const [k, v] of Object.entries(heard.out)) { console.log(k.padEnd(8), 'peak', v.peak.toFixed(2), '끝', v.end.toFixed(2)); assert.ok(v.files, `${k} 파일이 없어요`); assert.ok(v.peak > .04 && v.peak < 1, `${k} 크기: ${v.peak}`); assert.ok(v.end > .05 && v.end < 7, `${k} 길이: ${v.end}`); }
 console.log('파도 이음매 차이', heard.seam.toFixed(3)); assert.ok(heard.seam < .5); // 압축 때문에 조금 다르다. 이어지지 않는 소리라면 1.4쯤 나온다
-await a.click('.home [data-do=help]'); await a.click('[data-do=close]'); await a.waitForTimeout(1500); const home = await loud(a);
+await a.click('.home [data-do=guide]'); await a.click('[data-do=close]'); await a.waitForTimeout(1500); const home = await loud(a);
 await a.click('[data-do=create]'); await a.waitForSelector('.code'); await a.waitForTimeout(3500); const on = await loud(a);
 await a.click('[data-do=sound]'); await a.waitForTimeout(1500); const off = await loud(a);
 await a.reload(); await a.waitForSelector('.code'); await a.click('.board'); await a.waitForTimeout(600); const kept = await loud(a);
