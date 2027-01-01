@@ -6,12 +6,12 @@ import { GEO } from './geo.js';
 import { stamp } from './landmarks.js';
 import { PAINT, marks } from './patterns.js';
 import { createMap } from './map.js';
-import { mute, shore, sound, wake } from './sound.js';
+import { humming, music, mute, shore, sound, wake } from './sound.js';
 
 const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)], app = $('#app');
 const store = (box, k, v) => { try { if (v === undefined) return JSON.parse(box.getItem('sea.' + k)); v === null ? box.removeItem('sea.' + k) : box.setItem('sea.' + k, JSON.stringify(v)); } catch { return null; } };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let quiet = store(localStorage, 'quiet') === true; mute(quiet);
+let quiet = store(localStorage, 'quiet') === true, still = store(localStorage, 'still') === true; mute(quiet); humming(!still);
 const wide = matchMedia('(orientation: landscape) and (min-width: 600px)'); // 지도 옆에 카드를 둔다
 let toastTimer;
 const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 3200); };
@@ -112,12 +112,12 @@ function coachOk() {
   n.lesson.timer = setTimeout(go, 600);
 }
 // 지금 눌러도 되는 것인지. 아니면 갈매기차장이 고개를 젓는다
-const ANY = new Set(['menu', 'close', 'leave', 'sound', 'guide', 'help', 'fit', 'coach', 'next', 'look', 'practice', 'learn', 'kind', 'way']);
+const ANY = new Set(['song', 'menu', 'close', 'leave', 'sound', 'guide', 'help', 'fit', 'coach', 'next', 'look', 'practice', 'learn', 'kind', 'way']);
 function allowed(k, d) {
   const b = beat(); if (!net?.lesson || ANY.has(k)) return true;
   return !!b && !net.lesson.busy && (k === 'claim' ? b.want === 'route' && sheet?.route === b.id : b.want === k && (k !== 'take' || d.c === b.c) && (k !== 'trip' || +d.id === b.id));
 }
-function nudge() { sound('tap'); $('.coach')?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), 330); }
+function nudge() { sound('no'); $('.coach')?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), 330); }
 function coach() {
   const n = net.lesson, b = beat(), say = $('.say'), paying = sheet?.kind === 'pay', text = b ? (paying && b.pay) || b.say : '여행이 끝났어요.';
   say.className = 'say coach'; if (say.dataset.text !== text) { say.dataset.text = text; say.innerHTML = `${face(1)}<p>${text}</p>`; }
@@ -135,6 +135,7 @@ function coach() {
 /* ---------- 첫 화면과 대기실 ---------- */
 const title = `<h1 class="title"><span>바닷가</span><span>완행열차</span></h1>`;
 let asking = null; // 자리 번호를 묻는 방
+const ears = () => `<div class="row"><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><button class="btn quiet" data-do="song" aria-pressed="${!still}" ${quiet ? 'disabled' : ''}>${still ? '노래 켜기' : '노래만 끄기'}</button></div>`;
 const speaker = () => `<button class="round speaker" data-do="sound" aria-pressed="${!quiet}" aria-label="소리 ${quiet ? '켜기' : '끄기'}"><svg viewBox="0 0 24 24"><path d="M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4Z" fill="currentColor"/>${quiet ? '<path d="M16 9.5L21 14.5M21 9.5L16 14.5"/>' : '<path d="M15.5 9.2Q17.6 12 15.5 14.8M18.3 6.8Q22 12 18.3 17.2"/>'}</svg></button>`;
 function home() {
   const last = store(localStorage, 'seat'), fresh = !store(localStorage, 'learned'), btn = (k, t, main) => `<button class="btn ${main ? '' : 'quiet'}" data-do="${k}">${t}</button>`;
@@ -285,8 +286,8 @@ function panel() {
   }
   if (sheet.kind === 'which') return wrap('which', `<h2>어느 노선인가요?</h2><div class="picks">${sheet.ids.map(id => { const r = ROUTES[id]; return `<button class="btn quiet" data-do="route" data-id="${id}"><i class="chip c-${r.color}"></i>${routeName(r)}, ${TRAINS[r.color].color} ${r.len}칸</button>`; }).join('')}</div>`);
   if (sheet.kind === 'askTickets') return wrap('', `<h2>여행 카드를 뽑을까요?</h2><p>${Math.min(C.offer, g.tickets)}장을 보고 1장 이상 꼭 골라야 해요. 뽑으면 이번 차례를 써요. 남은 여행 카드는 ${g.tickets}장이에요.</p><div class="row"><button class="btn quiet" data-do="close">그만두기</button><button class="btn" data-do="tickets">뽑기</button></div>`);
-  if (sheet.kind === 'menu' && net.lesson) return wrap('', `<h2>배우는 판</h2><p>언제든 첫 화면에서 처음부터 다시 배울 수 있어요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">그만 배우기</button></div>`);
-  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p><button class="btn quiet" data-do="sound" aria-pressed="${!quiet}">${quiet ? '소리 켜기' : '소리 끄기'}</button><div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
+  if (sheet.kind === 'menu' && net.lesson) return wrap('', `<h2>배우는 판</h2><p>언제든 첫 화면에서 처음부터 다시 배울 수 있어요.</p>${ears()}<div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">그만 배우기</button></div>`);
+  if (sheet.kind === 'menu') return wrap('', `<h2>${net.code}번 방${net.msg.bot === null ? '' : ', 혼자 연습'}</h2><p>내 자리 번호: <b class="pin">${net.msg.pin}</b></p><p>다른 폰에서 이어 하려면 방 번호와 이 번호를 넣으세요. ${net.msg.bot === null ? '상대에게는 알려 주지 마세요.' : '연습은 나갔다 와도 그대로 남아 있어요.'}</p><p>지금 가장 긴 철길은 나 ${longest(g.owners, net.msg.seat).len}칸, 상대 ${longest(g.owners, 1 - net.msg.seat).len}칸이에요.</p>${ears()}<div class="row"><button class="btn quiet" data-do="guide">게임 방법</button><button class="btn quiet" data-do="leave">첫 화면으로</button></div>`);
   if (sheet.kind === 'guide') return wrap('guide', guide());
   if (sheet.kind === 'help') return wrap('help', `<h2>규칙</h2><p>도시를 철길로 이어 상대보다 많은 점수를 모으세요. 차례마다 셋 중 하나를 해요. 나중에 시작하는 사람은 열차 카드를 ${C.startCards[1] - C.startCards[0]}장 더 받아요.</p>
     <h3>열차 카드 2장 가져오기</h3><p>공개된 카드나 더미에서 골라요. 공개된 만능 카드(무지개열차)를 고르면 그 1장으로 끝나고, 두 번째 장으로는 고를 수 없어요.</p>
@@ -295,7 +296,7 @@ function panel() {
     <h3>여행 카드 뽑기</h3><p>3장 중 1장 이상 골라요. 두 도시를 내 철길로 이으면 적힌 점수를 얻고, 못 이으면 잃어요.</p>
     <h3>끝내기</h3><p>누군가의 기차가 ${C.lastTrains}칸 이하로 남으면 각자 한 번씩 더 하고 끝나요. 가장 긴 철길에 ${C.longest}점, 같으면 둘 다 받아요. 점수가 같으면 완성한 여행 카드가 많은 쪽, 그다음 철길이 긴 쪽이 이겨요.</p>
     <h3>열차 카드의 무늬</h3><div class="legend">${KINDS.map(k => `<div>${card(k)}<b>${TRAINS[k].name}</b><span>${TRAINS[k].color}, ${TRAINS[k].mark}</span></div>`).join('')}</div>
-    <h3>소리</h3><p class="credit">위키미디어 공용의 녹음을 잘라 썼어요. 파도: Luftrum (CC BY 3.0). 기적: Konrad Gutkowski, Julian Blaschke, Work With Sounds (CC BY 4.0). 나머지는 퍼블릭 도메인이에요. <a href="/snd/SOURCES.txt" target="_blank" rel="noopener">출처 모두 보기</a></p>`);
+    <h3>노래와 소리</h3><p class="credit">노래: PeriTune의 Cafe Musette, Resort3, Result Celtic (CC BY 4.0). 소리는 위키미디어 공용의 녹음을 잘라 썼어요. 파도: Luftrum (CC BY 3.0). 기적: Konrad Gutkowski, Julian Blaschke, Work With Sounds (CC BY 4.0). 나머지는 퍼블릭 도메인이에요. <a href="/snd/SOURCES.txt" target="_blank" rel="noopener">출처 모두 보기</a></p>`);
   return '';
 }
 
@@ -337,6 +338,7 @@ const DO = {
   start() { send({ type: 'start' }); }, swap() { send({ type: 'swap' }); }, free() { send({ type: 'free' }); },
   again() { send({ type: 'again' }); }, lobby() { send({ type: 'lobby' }); }, leave() { leave(); },
   sound() { quiet = !quiet; store(localStorage, 'quiet', quiet); mute(quiet); render(); },
+  song() { still = !still; store(localStorage, 'still', still); humming(!still); render(); },
   help() { sheet = { kind: 'help' }; render(); }, guide() { sheet = { kind: 'guide' }; store(localStorage, 'guide', true); render(); }, menu() { sheet = { kind: 'menu' }; render(); },
   close() { sheet = null; render(); }, fit() { map.fit(); },
   deck() { play({ type: 'deck' }); }, take(d) { play({ type: 'market', i: +d.i }); },
@@ -349,10 +351,11 @@ const DO = {
   claim() { const w = payments(me().hand, ROUTES[sheet.route])[sheet.way || 0]; const route = sheet.route; sheet = null; play({ type: 'claim', route, color: w.color, wild: w.wild }); },
   route(d) { sheet = null; render(); openRoute(+d.id); },
   pass() { play({ type: 'pass' }); },
-  next() { advance(); }, skip() { clearTimeout(final.timer); final.step = final.steps.length; drawFinal(); ding(); },
+  next() { advance(); }, skip() { clearTimeout(final.timer); final.step = final.steps.length; drawFinal(); ding(); score(); },
   look() { final.hidden = !final.hidden; drawFinal(); },
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { if (!allowed(b.dataset.do, b.dataset)) return nudge(); if (!LOUD.has(b.dataset.do)) sound('tap'); DO[b.dataset.do](b.dataset); if (b.dataset.do === 'trip' && beat()?.want === 'trip') turnPage(); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { if (!allowed(b.dataset.do, b.dataset)) return nudge(); if (!LOUD.has(b.dataset.do)) sound(TONE[b.dataset.do] || (b.matches('.btn:not(.quiet)') ? 'main' : 'tap')); DO[b.dataset.do](b.dataset); if (b.dataset.do === 'trip' && beat()?.want === 'trip') turnPage(); } });
+const TONE = { menu: 'open', guide: 'open', help: 'open', askTickets: 'open', close: 'close', leave: 'close', lobby: 'close', unask: 'close', pick: 'pick', trip: 'pick', kind: 'pick', way: 'pick' }; // 나머지는 tap
 const LOUD = new Set(['practice', 'learn', 'deck', 'take', 'claim', 'keep', 'tickets', 'start', 'again', 'next', 'skip']); // 곧 다른 소리가 난다
 // 누를 때마다: 소리를 깨우고, 떠 있던 안내는 손끝을 가리지 않게 치운다
 addEventListener('pointerdown', () => { wake(); clearTimeout(toastTimer); $('#toast').classList.remove('on'); }, true);
@@ -415,8 +418,10 @@ function settle(m) {
     sheet = focusT = null; map.fit(); $('#toast').classList.remove('on'); land();
     if (!seen) { ding(); if (!m.code.startsWith('lesson')) final.timer = setTimeout(advance, calm.matches ? 200 : 1800); }
   }
-  drawFinal();
+  drawFinal(); score();
 }
+// 장면에 맞는 노래. 점수를 셀 때는 노래를 멈춘다
+function score() { const g = net?.msg?.game; music(!g ? 'home' : g.phase !== 'over' ? 'play' : final && final.step >= final.steps.length ? (g.result.winner === 1 - net.msg.seat ? 'home' : 'end') : null); }
 function ding() {
   const m = net.msg, s = final.steps[final.step], w = m.game.result.winner;
   sound(!s ? (w < 0 || w === m.seat ? 'win' : 'lose') : s.k === 'ticket' ? (s.done ? 'good' : 'bad') : 'page');
@@ -424,7 +429,7 @@ function ding() {
 function advance() {
   if (!final) return;
   clearTimeout(final.timer); final.step = Math.min(final.steps.length, final.step + 1);
-  drawFinal(); ding();
+  drawFinal(); ding(); score();
   if (final.step < final.steps.length && !net.lesson) final.timer = setTimeout(advance, calm.matches ? 200 : 2100);
 }
 function drawFinal() {
@@ -455,7 +460,7 @@ function drawFinal() {
 function render(lively = false) {
   const m = net?.msg;
   document.body.classList.toggle('off', !!net && !net.up);
-  shore(!!net);
+  shore(!!net); score();
   if (!net) return home();
   if (!m) { app.innerHTML = `<main class="home">${scene()}${title}<section class="desk"><p>${net.code}번 방에 들어가는 중이에요.</p><button class="link" data-do="leave">첫 화면으로</button></section></main>`; return; }
   if (!m.game) { map = null; clearTimeout(final?.timer); final = null; return lobby(m); }

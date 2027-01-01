@@ -25,8 +25,16 @@ export const PRACTICE = {
 // 소리. cues: 효과음마다 [파일, 크기, 빠르기, 늦게 시작하는 초]
 export const SOUND = {
   waves: .3, gull: .12, gullEvery: [25, 70], // 파도와 갈매기의 크기, 갈매기가 우는 간격(초)
-  cues: {
+  // 노래: 파일, 크기, 되풀이하는 길이(초. tools/sound.py가 알려 준다). home 첫 화면과 대기실, play 게임 중, end 이긴 뒤
+  music: { home: { file: 'musette', vol: .26, loop: 66.32 }, play: { file: 'resort', vol: .2, loop: 148.8 }, end: { file: 'result', vol: .22, loop: 28.44440625, wait: 4.6 } }, // wait: 승리 음악이 끝난 뒤에 시작
+  duck: { start: 3.4, last: 3.4, trip: 1.6, good: 1.2, bad: 1.8, lose: 2.6 }, // 이 소리가 날 때 노래를 줄이는 시간(초)
+  cues: { // [파일, 크기, 빠르기, 늦게 시작하는 초]
     tap: [['click', .25]],
+    main: [['click', .3], ['bell', .16, 2]],       // 크고 붉은 단추
+    open: [['card', .4, 1.15]],                    // 창 열기
+    close: [['shut', .3, 1.2]],                    // 창 닫기, 나가기
+    pick: [['card', .45, 1.3], ['click', .2, 1.3]], // 카드 고르기
+    no: [['click', .35, .55], ['click', .3, .5, .11]], // 지금은 누를 수 없는 곳
     card: [['card', .7]],
     foeCard: [['card', .35, .9]],
     page: [['page', .6]],
@@ -34,12 +42,12 @@ export const SOUND = {
     engine: [['engine', .5]],
     turn: [['bell', .35]],
     trip: [['bell', .4, 1.26], ['bell', .45, 1.5, .16], ['bell', .5, 1.89, .32]], // 여행을 완성했을 때
-    start: [['toot', .4]],
-    last: [['whistle', .45]],
+    start: [['ring', .4], ['toot', .4, 1, .75], ['engine', .3, 1, 2.1]],    // 역장이 종을 흔들고 기적이 운다
+    last: [['ring', .35], ['whistle', .45, 1, .5]],
     good: [['page', .4], ['bell', .4, 1.5, .45]],
     bad: [['page', .4], ['gong', .35, .8, .45]],
-    win: [['toot', .35], ['clap', .6, 1, .3]],
-    lose: [['gong', .5, .9], ['clap', .25, 1, .5]],
+    win: [['fanfare', .6], ['clap', .45, 1, .5]],
+    lose: [['gong', .5, .9], ['clap', .25, 1, .5], ['toot', .16, .8, 1.6]], // 멀어지는 기적
   },
 };
 

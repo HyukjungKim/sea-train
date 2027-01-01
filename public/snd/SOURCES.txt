@@ -1,5 +1,9 @@
-All recordings come from Wikimedia Commons and were cut, filtered, faded, levelled and converted to MP3 for this game (tools/sound.py).
+Music comes from PeriTune and all other recordings from Wikimedia Commons. They were cut, filtered, faded, levelled and converted to MP3 for this game (tools/sound.py).
 
+musette.mp3          "Cafe Musette"  https://peritune.com/blog/2019/02/10/cafe_musette/
+resort.mp3           "Resort3"       https://peritune.com/blog/2015/12/19/resort3/
+result.mp3 fanfare.mp3  "Result Celtic"  https://peritune.com/blog/2021/03/18/result_celtic/
+                     PeriTune (https://peritune.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
 waves.mp3            https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg
                      Luftrum, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 toot.mp3 whistle.mp3 https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg
@@ -10,5 +14,7 @@ card.mp3             https://commons.wikimedia.org/wiki/File:Book_paper_pages_as
 page.mp3             https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg               planish, public domain
 click.mp3            https://commons.wikimedia.org/wiki/File:Clickick_switch.ogg              stephan, public domain
 bell.mp3             https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg   stephan, public domain
+ring.mp3             https://commons.wikimedia.org/wiki/File:Old_school_bell_1.ogg             ezwa, public domain
+shut.mp3             https://commons.wikimedia.org/wiki/File:Old_book.ogg                      cori, public domain
 gong.mp3             https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant.ogg         stephan, public domain
 clap.mp3             https://commons.wikimedia.org/wiki/File:Applause_i.ogg                   thore, public domain

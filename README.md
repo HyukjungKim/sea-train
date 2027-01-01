@@ -18,7 +18,7 @@ npm run bot      # 자동 플레이 1,000판 보고서 (판 수: npm run bot -- 
 npm run e2e      # 브라우저 2개로 처음부터 끝까지, 재접속 포함 (dev 서버를 켠 상태에서)
 npm run lesson   # 배우는 판을 화면 크기 3가지로 끝까지 (dev 서버를 켠 상태에서)
 npm run practice # 혼자 연습을 처음부터 끝까지 (npm run dev -- --var BOT_PACE:0.02 로 켜면 봇이 빨리 둔다)
-npm run sound    # 효과음의 크기와 길이, 소리 켜고 끄기 (dev 서버를 켠 상태에서)
+npm run sound    # 노래와 효과음의 크기와 길이, 소리 켜고 끄기 (dev 서버를 켠 상태에서)
 npm run deploy   # Cloudflare Workers에 배포
 ```
 
@@ -35,7 +35,7 @@ GitHub 연동으로 배포하려면 Cloudflare의 Workers & Pages에서 이 저�
 | `public/map.js`, `geo.js` | 확대하는 지도, 노선 모양 |
 | `public/art.js`, `landmarks.js`, `patterns.js` | 열차 카드와 두 주인공, 도시 그림 18개, 색마다 다른 무늬 (모두 SVG) |
 | `public/lesson.js` | 배우는 판의 패와 순서, 갈매기차장의 말 |
-| `public/sound.js`, `snd/` | 파도 소리와 효과음. 크기와 조합은 `config.js`의 `SOUND` |
+| `public/sound.js`, `snd/` | 노래, 파도 소리와 효과음. 크기와 조합은 `config.js`의 `SOUND` |
 | `tools/sound.py` | 원본 녹음을 잘라 `public/snd/`를 만든다 |
 | `tools/map.mjs`, `bake.mjs` | 지도 바탕 그림. 고친 뒤 `npm run bake`로 `public/img/map.webp`를 다시 굽는다 |
 | `tools/fonts.py` | 화면에 쓰는 글자만 남긴 글꼴. **문구를 바꾸면 다시 돌린다** |
@@ -56,5 +56,7 @@ GitHub 연동으로 배포하려면 Cloudflare의 Workers & Pages에서 이 저�
 - 점수, 완성한 여행 카드 수, 가장 긴 철길이 모두 같으면 공동 우승입니다.
 
 글꼴: Do Hyeon, Noto Sans KR (SIL Open Font License, `public/fonts/`)
+
+노래: [PeriTune](https://peritune.com)의 Cafe Musette, Resort3, Result Celtic (CC BY 4.0).
 
 소리: 모두 위키미디어 공용의 녹음입니다. 파도는 Luftrum (CC BY 3.0), 기적은 Konrad Gutkowski와 Julian Blaschke / Work With Sounds (CC BY 4.0), 나머지는 퍼블릭 도메인입니다. 파일마다의 주소는 [public/snd/SOURCES.txt](public/snd/SOURCES.txt)에 있습니다.
